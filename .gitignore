@@ -1,0 +1,39 @@
+# Banco de dados
+*.db
+*.db-journal
+
+# Ambiente virtual
+venv/
+env/
+.env
+
+# Cache Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Logs
+*.log
+
+# Arquivos de IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Arquivos do sistema operacional
+.DS_Store
+Thumbs.db
+
+# Arquivos temporários
+*.tmp
+*.bak
+
+# Arquivos de configuração local
+instance/
+
+# Arquivos de distribuição
+dist/
+build/
+*.egg-info/

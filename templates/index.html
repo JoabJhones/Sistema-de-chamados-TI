@@ -1,0 +1,75 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 text-center">
+        <div class="py-5">
+            <h1 class="display-4 mb-4">
+                <i class="bi bi-headset text-primary"></i> Sistema de Chamados TI
+            </h1>
+            <p class="lead mb-4">
+                Plataforma de suporte técnico em tempo real para sua empresa.
+                Abra chamados, acompanhe o status e converse diretamente com a equipe de TI.
+            </p>
+            
+            {% if not session.user_id %}
+            <div class="d-grid gap-2 d-md-flex justify-content-md-center">
+                <a href="{{ url_for('login') }}" class="btn btn-primary btn-lg px-4 me-md-2">
+                    <i class="bi bi-box-arrow-in-right"></i> Entrar
+                </a>
+                <a href="{{ url_for('register') }}" class="btn btn-outline-secondary btn-lg px-4">
+                    <i class="bi bi-person-plus"></i> Registrar
+                </a>
+            </div>
+            {% else %}
+            <div class="d-grid gap-2 d-md-flex justify-content-md-center">
+                <a href="{{ url_for('dashboard') }}" class="btn btn-primary btn-lg px-4 me-md-2">
+                    <i class="bi bi-speedometer2"></i> Ir para Dashboard
+                </a>
+                <a href="{{ url_for('new_ticket') }}" class="btn btn-success btn-lg px-4">
+                    <i class="bi bi-plus-circle"></i> Abrir Novo Chamado
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="row mt-5">
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-ticket-perforated text-primary" style="font-size: 3rem;"></i>
+                <h3 class="card-title mt-3">Chamados Simplificados</h3>
+                <p class="card-text">
+                    Crie chamados de forma rápida e intuitiva, especificando o problema e a prioridade.
+                </p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-chat-dots text-primary" style="font-size: 3rem;"></i>
+                <h3 class="card-title mt-3">Chat em Tempo Real</h3>
+                <p class="card-text">
+                    Comunique-se diretamente com a equipe de suporte através do chat integrado em cada chamado.
+                </p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-graph-up text-primary" style="font-size: 3rem;"></i>
+                <h3 class="card-title mt-3">Acompanhamento Detalhado</h3>
+                <p class="card-text">
+                    Acompanhe o status dos seus chamados e todo o histórico de comunicação em um só lugar.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

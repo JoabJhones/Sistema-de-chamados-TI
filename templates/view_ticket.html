@@ -1,0 +1,257 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>
+        <i class="bi bi-ticket-detailed"></i> Chamado #{{ ticket.id }}
+        {% if ticket.status == 'open' %}
+        <span class="badge bg-danger">Aberto</span>
+        {% elif ticket.status == 'in_progress' %}
+        <span class="badge bg-warning text-dark">Em Andamento</span>
+        {% else %}
+        <span class="badge bg-success">Fechado</span>
+        {% endif %}
+    </h2>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Voltar
+    </a>
+</div>
+
+<div class="row">
+    <!-- Detalhes do chamado -->
+    <div class="col-md-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-light">
+                <h5 class="mb-0">Detalhes do Chamado</h5>
+            </div>
+            <div class="card-body">
+                <h4>{{ ticket.title }}</h4>
+                
+                <div class="mb-3">
+                    <strong>Prioridade:</strong>
+                    {% if ticket.priority == 'high' %}
+                    <span class="badge bg-danger">Alta</span>
+                    {% elif ticket.priority == 'medium' %}
+                    <span class="badge bg-warning text-dark">Média</span>
+                    {% else %}
+                    <span class="badge bg-success">Baixa</span>
+                    {% endif %}
+                </div>
+                
+                <div class="mb-3">
+                    <strong>Criado por:</strong> {{ ticket.creator_name }}
+                </div>
+                
+                <div class="mb-3">
+                    <strong>Data de criação:</strong> {{ ticket.created_at }}
+                </div>
+                
+                <div class="mb-3">
+                    <strong>Última atualização:</strong> {{ ticket.updated_at }}
+                </div>
+                
+                <div class="mb-3">
+                    <strong>Atribuído para:</strong> 
+                    {% if ticket.assigned_name %}
+                    {{ ticket.assigned_name }}
+                    {% else %}
+                    <span class="text-muted">Não atribuído</span>
+                    {% endif %}
+                </div>
+                
+                <div class="mb-3">
+                    <strong>Descrição:</strong>
+                    <p class="mt-2">{{ ticket.description }}</p>
+                </div>
+                
+                {% if session.role in ['admin', 'support'] %}
+                <hr>
+                <form method="post" action="{{ url_for('update_ticket', ticket_id=ticket.id) }}" class="mt-3">
+                    <div class="mb-3">
+                        <label for="status" class="form-label">Atualizar Status</label>
+                        <select class="form-select" id="status" name="status">
+                            <option value="open" {% if ticket.status == 'open' %}selected{% endif %}>Aberto</option>
+                            <option value="in_progress" {% if ticket.status == 'in_progress' %}selected{% endif %}>Em Andamento</option>
+                            <option value="closed" {% if ticket.status == 'closed' %}selected{% endif %}>Fechado</option>
+                        </select>
+                    </div>
+                    
+                    {% if support_staff %}
+                    <div class="mb-3">
+                        <label for="assigned_to" class="form-label">Atribuir para</label>
+                        <select class="form-select" id="assigned_to" name="assigned_to">
+                            <option value="">Não atribuído</option>
+                            {% for staff in support_staff %}
+                            <option value="{{ staff.id }}" {% if ticket.assigned_to == staff.id %}selected{% endif %}>
+                                {{ staff.username }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% endif %}
+                    
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-save"></i> Atualizar Chamado
+                        </button>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Chat em tempo real -->
+    <div class="col-md-8">
+        <div class="card shadow-sm">
+            <div class="card-header bg-light">
+                <h5 class="mb-0">Comunicação</h5>
+            </div>
+            <div class="card-body">
+                <div id="chat-container" class="chat-container mb-3">
+                    <!-- As mensagens serão carregadas aqui -->
+                    <div class="text-center p-3">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Carregando...</span>
+                        </div>
+                        <p class="mt-2">Carregando mensagens...</p>
+                    </div>
+                </div>
+                
+                {% if ticket.status != 'closed' %}
+                <form id="message-form" class="mt-3">
+                    <div class="input-group">
+                        <input type="text" id="message-input" class="form-control" 
+                               placeholder="Digite sua mensagem..." required>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-send"></i> Enviar
+                        </button>
+                    </div>
+                </form>
+                {% else %}
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i> Este chamado está fechado. Não é possível enviar novas mensagens.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const ticketId = {{ ticket.id }};
+        const currentUser = "{{ session.username }}";
+        const chatContainer = document.getElementById('chat-container');
+        const messageForm = document.getElementById('message-form');
+        const messageInput = document.getElementById('message-input');
+        
+        // Conectar ao Socket.IO
+        const socket = io();
+        
+        // Entrar na sala do chamado
+        socket.emit('join', {ticket_id: ticketId});
+        
+        // Carregar mensagens existentes
+        loadMessages();
+        
+        // Função para carregar mensagens do servidor
+        function loadMessages() {
+            fetch(`/api/messages/${ticketId}`)
+                .then(response => response.json())
+                .then(data => {
+                    chatContainer.innerHTML = '';
+                    
+                    if (data.messages.length === 0) {
+                        chatContainer.innerHTML = `
+                            <div class="text-center p-3">
+                                <i class="bi bi-chat-dots" style="font-size: 2rem;"></i>
+                                <p class="mt-2">Nenhuma mensagem ainda. Inicie a conversa!</p>
+                            </div>
+                        `;
+                        return;
+                    }
+                    
+                    data.messages.forEach(msg => {
+                        addMessageToChat(msg.username, msg.content, msg.created_at, msg.username === currentUser);
+                    });
+                    
+                    // Rolar para o final do chat
+                    chatContainer.scrollTop = chatContainer.scrollHeight;
+                })
+                .catch(error => {
+                    console.error('Erro ao carregar mensagens:', error);
+                    chatContainer.innerHTML = `
+                        <div class="alert alert-danger">
+                            <i class="bi bi-exclamation-triangle"></i> Erro ao carregar mensagens. Tente recarregar a página.
+                        </div>
+                    `;
+                });
+        }
+        
+        // Função para adicionar mensagem ao chat
+        function addMessageToChat(username, message, timestamp, isSelf) {
+            const messageElement = document.createElement('div');
+            messageElement.className = `chat-message ${isSelf ? 'chat-message-self' : 'chat-message-user'}`;
+            
+            // Formatar timestamp
+            let formattedTime;
+            try {
+                const date = new Date(timestamp);
+                formattedTime = date.toLocaleString('pt-BR');
+            } catch (e) {
+                formattedTime = timestamp;
+            }
+            
+            messageElement.innerHTML = `
+                <div class="chat-username">${username}</div>
+                <div>${message}</div>
+                <div class="chat-timestamp">${formattedTime}</div>
+            `;
+            
+            chatContainer.appendChild(messageElement);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+        
+        // Enviar mensagem
+        if (messageForm) {
+            messageForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                const message = messageInput.value.trim();
+                if (!message) return;
+                
+                // Enviar mensagem via Socket.IO
+                socket.emit('message', {
+                    ticket_id: ticketId,
+                    message: message
+                });
+                
+                // Limpar campo de entrada
+                messageInput.value = '';
+            });
+        }
+        
+        // Receber mensagens
+        socket.on('message', function(data) {
+            addMessageToChat(data.user, data.message, data.timestamp, data.user === currentUser);
+        });
+        
+        // Receber notificações de status
+        socket.on('status', function(data) {
+            const statusElement = document.createElement('div');
+            statusElement.className = 'text-center my-2';
+            statusElement.innerHTML = `<small class="text-muted">${data.msg}</small>`;
+            chatContainer.appendChild(statusElement);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        });
+        
+        // Desconectar ao sair da página
+        window.addEventListener('beforeunload', function() {
+            socket.emit('leave', {ticket_id: ticketId});
+        });
+    });
+</script>
+{% endblock %}
